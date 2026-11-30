@@ -138,18 +138,20 @@ if(!window.Peer)return rej(new Error("Online play couldn’t load. Check your co
 const H={},PH=[],conns=[],id="fourcolors-"+code;let hc=null,pr;
 const fire=(t,m)=>(H[t]||[]).forEach(f=>f(m));
 const hook=c=>{c.on("data",d=>{if(d&&typeof d.t==="string")fire(d.t,{peer:host?c.peer:id,isMe:false,sameTab:false,data:d.d})});c.on("close",()=>PH.forEach(f=>f({left:[{peer:c.peer}]})))};
-const api={emit(t,d){const m={t,d};if(host)conns.forEach(c=>c.open&&c.send(m));else if(hc&&hc.open)hc.send(m)},on(t,f){(H[t]=H[t]||[]).push(f)},onPeers(f){PH.push(f)},leave(){try{pr.destroy()}catch(e){}},
+const api={emit(t,d){const m={t,d};if(host)conns.forEach(c=>c.open&&c.send(m));else if(hc&&hc.open)hc.send(m)},on(t,f){(H[t]=H[t]||[]).push(f)},onPeers(f){PH.push(f)},leave(){try{pr.destroy()}catch(e){}},count(){return conns.filter(c=>c.open).length},
 start(n){fire("hello",{peer:pr.id,isMe:true,sameTab:true,data:{n}});if(!host)api.emit("hello",{n})}};
-pr=host?new Peer(id):new Peer();
+const cfg={config:{iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun:global.stun.twilio.com:3478"}]}};
+const bt=setTimeout(()=>rej(new Error("Couldn’t reach the matchmaking server. Check your internet or try another network.")),10000);
+pr=host?new Peer(id,cfg):new Peer(cfg);
 pr.on("error",e=>rej(new Error(e.type==="unavailable-id"?"That room code is taken. Try again.":e.type==="peer-unavailable"?"No game found with that code.":"Connection problem: "+e.type)));
-if(host){pr.on("open",()=>res(api));pr.on("connection",c=>{conns.push(c);hook(c)})}
-else pr.on("open",()=>{hc=pr.connect(id,{reliable:true});hook(hc);hc.on("open",()=>res(api));setTimeout(()=>rej(new Error("No game found with that code.")),8000)})})}
+if(host){pr.on("open",()=>{clearTimeout(bt);res(api)});pr.on("connection",c=>{conns.push(c);hook(c);c.on("open",()=>fire("hello",{peer:c.peer,isMe:false,sameTab:false,data:null}))})}
+else pr.on("open",()=>{clearTimeout(bt);hc=pr.connect(id,{reliable:true,serialization:"json"});hook(hc);hc.on("open",()=>{clearTimeout(ct);res(api)});const ct=setTimeout(()=>rej(new Error("Found the matchmaking server but couldn’t connect to the host. Your network may block direct connections. Try another network, such as a phone hotspot.")),12000)})})}
 async function connect(host){myName=clean($("nm").value);$("st").textContent="Connecting…";
 try{room=await joinRoom(host,code)}catch(e){room=null;$("st").textContent=e.message||"Couldn’t connect.";return false}
-online=true;isHost=host;wire();show("lobby");$("code").textContent=code;room.start(myName);return true}
+online=true;isHost=host;wire();show("lobby");$("code").textContent=code;room.start(myName);if(!host){$("lst").textContent="Connected to the host. Waiting for the lobby…";let t=0;const iv=setInterval(()=>{if(!room||(L&&L.players.some(x=>x.p===myPeer))||++t>10)return clearInterval(iv);room.emit("hello",{n:myName})},1500)}return true}
 function wire(){
 room.on("hello",m=>{if(m.isMe&&m.sameTab){myPeer=m.peer;if(isHost){roster=[{p:m.peer,n:myName}];lobbyOut()}return}
-if(!isHost||S||m.isMe)return;if(roster.length<maxP&&!roster.some(x=>x.p===m.peer))roster.push({p:m.peer,n:clean(m.data&&m.data.n)});lobbyOut()});
+if(!isHost||S||m.isMe)return;const r=roster.find(x=>x.p===m.peer),nn=m.data&&m.data.n?clean(m.data.n):null;if(r){if(nn)r.n=nn}else if(roster.length<maxP)roster.push({p:m.peer,n:nn||"Player"});lobbyOut()});
 room.on("lobby",m=>{if(isHost||m.isMe||!m.data||!Array.isArray(m.data.players))return;L=m.data;lobbyView()});
 room.on("act",m=>{if(!isHost||m.isMe||!S)return;const d=m.data,seat=S.seats.indexOf(m.peer);if(seat>0&&d&&["play","draw","pass","uno"].includes(d.t))act(seat,d)});
 room.on("st",m=>{if(isHost||m.isMe||!m.data||!Array.isArray(m.data.hands))return;V=m.data;online=true;show("game");render()});
@@ -158,7 +160,7 @@ function lobbyOut(){L={max:maxP,players:roster.map(r=>({p:r.p,n:r.n}))};room.emi
 function lobbyView(){const ps=L?L.players:[];$("plist").innerHTML=ps.map(x=>`<li>${esc(x.n)}${x.p===myPeer?" (you)":""}</li>`).join("");
 const full=L&&!isHost&&!ps.some(x=>x.p===myPeer);
 $("go").hidden=!isHost;$("go").disabled=ps.length<2;
-$("lst").textContent=full?"This room is full.":isHost?ps.length+" of "+maxP+" players joined. Start when everyone is here.":"Waiting for the host to start… ("+ps.length+" of "+L.max+")"}
+$("lst").textContent=full?"This room is full.":isHost?ps.length+" of "+maxP+" players joined ("+(room?room.count():0)+" connected). Start when everyone is here.":"Waiting for the host to start… ("+ps.length+" of "+L.max+")"}
 $("cr").onclick=async()=>{maxP=1+(+$("sz").value);code=Math.random().toString(36).slice(2,7);if(code.length<5)code+="x".repeat(5-code.length);await connect(true)};
 $("jn").onclick=async()=>{const c=$("jc").value.toLowerCase().replace(/[^a-z0-9]/g,"");if(!c){$("st").textContent="Enter a room code.";return}code=c;
 if(await connect(false)){$("lst").textContent="Looking for the game…";setTimeout(()=>{if(!L&&room&&!isHost){$("lst").textContent="No game found with that code. Leave and check the code.";}},7000)}};
