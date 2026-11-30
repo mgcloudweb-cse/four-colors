@@ -1,0 +1,166 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Four Colors</title>
+<meta name="description" content="A free browser card game: play against bots or with friends online.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🃏</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe8e1;--ink:#16302c;--mut:#4d6a64;--panel:#f3f7f4;--btn:#16302c;--btnt:#f3f7f4;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10211f;--ink:#e4efe9;--mut:#93b0a7;--panel:#1b3430;--btn:#e4efe9;--btnt:#10211f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10211f;--ink:#e4efe9;--mut:#93b0a7;--panel:#1b3430;--btn:#e4efe9;--btnt:#10211f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:16px 14px 28px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:28px;margin:0;font-weight:700;letter-spacing:-.02em}h2{margin:18px 0 10px;font-size:20px}
+#score{font-size:14px;color:var(--mut)}
+details{font-size:14px;color:var(--mut);margin:6px 0 0}summary{cursor:pointer}details p{margin:6px 0;max-width:62ch;line-height:1.5}
+.stack{display:grid;gap:10px;max-width:380px;margin:0 auto}.stack.w{max-width:none}
+.panel{background:var(--panel);border-radius:14px;padding:16px;margin:12px 0}.panel p{margin:0 0 10px;color:var(--mut);font-size:14px;line-height:1.5}
+.row{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+input,select{font:inherit;padding:9px 12px;border-radius:10px;border:2px solid var(--btn);background:var(--bg);color:var(--ink);width:100%}
+button.b{font:inherit;font-weight:700;padding:11px 18px;border-radius:10px;border:2px solid var(--btn);background:transparent;color:var(--ink);cursor:pointer}
+button.b.on{background:var(--btn);color:var(--btnt)}button.b:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#st,#lst{font-size:14px;color:var(--mut);min-height:20px;text-align:center}
+#code{font-size:34px;font-weight:700;letter-spacing:.12em;text-align:center}
+#plist{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}#plist li{background:var(--bg);padding:8px 12px;border-radius:8px}
+.card{--cw:clamp(56px,16vw,84px);position:relative;width:var(--cw);aspect-ratio:2/3;border-radius:9px;border:3px solid #fff;color:#fff;overflow:hidden;flex:none;font-weight:700}
+.red{background:#d6372c}.yellow{background:#e9b81c;color:#2b2200}.green{background:#3a9b45}.blue{background:#2f6fc2}.w{background:#1d1d1b}
+.card i{position:absolute;top:3px;left:6px;font-style:normal;font-size:calc(var(--cw)*.24);line-height:1.1}
+.o{position:absolute;inset:16% 10%;background:#fff;border-radius:50%;transform:rotate(-22deg);display:grid;place-items:center}
+.o b{transform:rotate(22deg);font-size:calc(var(--cw)*.46);line-height:1}
+.red .o b{color:#d6372c}.yellow .o b{color:#a97c00}.green .o b{color:#2f7d38}.blue .o b{color:#2f6fc2}
+.w .o{background:conic-gradient(#d6372c 0 25%,#e9b81c 0 50%,#3a9b45 0 75%,#2f6fc2 0)}.w .o b{color:#fff;text-shadow:0 0 4px #000}
+.back{background:#1d1d1b}.back::after{content:"";position:absolute;inset:18% 12%;border-radius:50%;background:#d6372c;transform:rotate(-22deg)}
+.opps{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.opp{background:var(--panel);border-radius:10px;padding:6px 12px;font-size:14px;text-align:center;border:2px solid transparent;min-width:84px}.opp.t{border-color:var(--ink)}.opp span{color:var(--mut)}
+#mid{margin:14px 0;padding:16px;background:var(--panel);border-radius:14px}
+#draw{background:none;border:0;padding:0;cursor:pointer}#draw:disabled{opacity:.5;cursor:default}
+.dot{padding:6px 12px;border-radius:99px;font-size:14px;color:#fff;font-weight:700}.dot.yellow{color:#2b2200}
+#turn{font-size:14px;color:var(--mut);text-align:center;margin-top:10px}
+#msg{min-height:44px;margin:10px 0;text-align:center;font-size:16px;line-height:1.4}
+.bar{display:flex;justify-content:center;gap:10px;min-height:42px;flex-wrap:wrap}
+#hand{display:flex;gap:8px;overflow-x:auto;padding:18px 4px 10px;justify-content:safe center}
+.hc{background:none;border:0;padding:0;flex:none;cursor:pointer;transition:transform .15s}
+.hc.ok{transform:translateY(-10px)}.hc:not(.ok){opacity:.5;cursor:default}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:20px;z-index:5}
+.box{background:var(--panel);border-radius:16px;padding:22px;max-width:340px;text-align:center}
+.box h2{margin:0 0 8px}.box p{margin:0 0 16px;color:var(--mut)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cols button{border:0;color:#fff;padding:16px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.hc{transition:none}}
+</style></head><body><main>
+<header><h1>Four Colors</h1><div id="score"></div></header>
+<details><summary>How to play</summary><p>Match the top card by color or number. Skip makes the next player lose a turn. Reverse flips direction (with two players it works like Skip). Draw 2 and Wild +4 make the next player draw and lose a turn. Wild +4 only works if you have no card in the current color. No playable card? Draw one, then play it or pass. Press UNO! before you play down to one card, or draw 2. First to 500 points wins the match.</p></details>
+
+<section id="menu"><h2>Choose a mode</h2><div class="stack">
+<button class="b on" id="m1">You vs 1 bot</button><button class="b on" id="m3">You vs 3 bots</button><button class="b" id="mo">Play online with friends</button></div></section>
+
+<section id="onl" hidden><h2>Play online</h2>
+<div class="panel"><p>Your name</p><input id="nm" maxlength="12" placeholder="Player" autocomplete="off"></div>
+<div class="panel"><p>Host a game: choose how many opponents you want.</p><select id="sz"><option value="1">You vs 1</option><option value="2">You vs 2</option><option value="3">You vs 3</option><option value="4">You vs 4</option><option value="5">You vs 5</option><option value="6">You vs 6</option></select><div class="stack w" style="margin-top:10px"><button class="b on" id="cr">Create room</button></div></div>
+<div class="panel"><p>Join a friend’s game with their room code.</p><input id="jc" maxlength="8" placeholder="Room code" autocomplete="off" style="text-transform:lowercase"><div class="stack w" style="margin-top:10px"><button class="b on" id="jn">Join room</button></div></div>
+<div id="st" aria-live="polite"></div><div class="stack"><button class="b" id="ob">Back</button></div></section>
+
+<section id="lobby" hidden><h2>Waiting room</h2><div class="panel"><p>Share this room code with your friends. They open this same page and join with the code. Keep this tab open while you play.</p><div id="code"></div><ul id="plist"></ul><div id="lst"></div>
+<div class="stack w"><button class="b on" id="go">Start game</button><button class="b" id="lb">Leave</button></div></div></section>
+
+<section id="game" hidden>
+<div id="opps" class="opps"></div>
+<section id="mid"><div class="row"><button id="draw" aria-label="Draw a card"><div class="card back"></div></button><div id="top"></div><div id="dot" class="dot"></div></div><div id="turn"></div></section>
+<div id="msg" aria-live="polite"></div>
+<div class="bar"><button id="uno" class="b">UNO!</button><button id="pass" class="b">Keep and pass</button><button id="lv" class="b">Leave game</button></div>
+<div id="hand"></div></section>
+</main>
+<div id="pick" class="ov" hidden><div class="box"><h2>Choose a color</h2><div class="cols"><button style="background:#d6372c" data-c="r">Red</button><button style="background:#e9b81c;color:#2b2200" data-c="y">Yellow</button><button style="background:#3a9b45" data-c="g">Green</button><button style="background:#2f6fc2" data-c="b">Blue</button></div></div></div>
+<div id="over" class="ov" hidden><div class="box"><h2 id="ot"></h2><p id="od"></p><button id="again" class="b on"></button></div></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),CL="rygb",CN={r:"red",y:"yellow",g:"green",b:"blue",w:"w"},NM={r:"Red",y:"Yellow",g:"Green",b:"Blue"},LB={S:"⊘",R:"⇄",D:"+2",W:"★",F:"+4"};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const kn=k=>k[0]==="w"?(k[1]==="F"?"Wild +4":"Wild"):NM[k[0]]+" "+({S:"Skip",R:"Reverse",D:"Draw 2"}[k[1]]||k[1]);
+const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const clean=s=>String(s||"").replace(/[^\w \-]/g,"").trim().slice(0,12)||"Player";
+let S,V,deck=[],dp=[],isHost=true,online=false,me=0,room=null,myPeer=null,pickCb,roster=[],maxP=2,code="",tmr,L=null,myName="";
+const show=id=>["menu","onl","lobby","game"].forEach(x=>$(x).hidden=x!==id);
+function build(){const d=[];for(const c of CL){d.push(c+"0");for(let i=1;i<10;i++)d.push(c+i,c+i);for(const v of "SRD")d.push(c+v,c+v)}for(let i=0;i<4;i++)d.push("wW","wF");return sh(d)}
+function draw(p,n){for(let i=0;i<n;i++){if(!deck.length){const t=dp.pop();deck=sh(dp);dp=[t];if(!deck.length)return}S.hands[p].push(deck.pop())}}
+function can(k,h,s=S){if(k==="wF")return !h.some(x=>x[0]===s.cur);return k[0]==="w"||k[0]===s.cur||k[1]===s.top[1]}
+const nx=p=>(p+S.dir+S.n)%S.n;
+function deal(names,bots,seats,sc){deck=build();const hands=names.map(()=>deck.splice(0,7));let f;do{f=deck.pop();if(f[0]==="w")deck.unshift(f)}while(f[0]==="w");dp=[f];
+S={n:names.length,names,bots,seats,hands,top:f,cur:f[0],turn:0,dir:1,drawn:false,uno:names.map(()=>false),over:false,win:null,sc:sc||names.map(()=>0),msg:names[0]+" goes first. Match "+kn(f)+" by color or number."};push()}
+function push(){V=S;render();if(online&&isHost&&room)room.emit("st",S);clearTimeout(tmr);if(!S.over&&S.bots[S.turn])tmr=setTimeout(bot,1000)}
+function adv(p,skip){S.turn=skip?nx(nx(p)):nx(p);S.drawn=false}
+function act(p,a){if(!S||S.over)return;
+if(a.t==="uno"){S.uno[p]=!S.uno[p];return push()}
+if(p!==S.turn)return;const h=S.hands[p],N=S.names;
+if(a.t==="draw"){if(S.drawn)return;draw(p,1);const k=h[h.length-1];if(k&&can(k,h)){S.drawn=true;S.msg=N[p]+" drew a card and may play it."}else{S.msg=N[p]+" drew a card and passed.";adv(p,false)}return push()}
+if(a.t==="pass"){if(!S.drawn)return;S.msg=N[p]+" kept the card and passed.";adv(p,false);return push()}
+if(a.t!=="play"||!Number.isInteger(a.i))return;const i=a.i,k=h[i];
+if(!k||(S.drawn&&i!==h.length-1)||!can(k,h))return;
+const c=k[0]==="w"?a.c:k[0];if(k[0]==="w"&&!(typeof c==="string"&&c.length===1&&CL.includes(c)))return;
+const q=nx(p),v=k[1];let skip=false,m=N[p]+" played "+kn(k)+(k[0]==="w"?" ("+NM[c]+")":"")+".";
+h.splice(i,1);dp.push(k);S.top=k;S.cur=c;
+if(v==="S"){skip=true;m+=" "+N[q]+" is skipped."}
+if(v==="R"){S.dir*=-1;if(S.n===2){skip=true;m+=" "+N[q]+" is skipped."}else m+=" Direction reversed."}
+if(v==="D"){draw(q,2);skip=true;m+=" "+N[q]+" draws 2."}
+if(v==="F"){draw(q,4);skip=true;m+=" "+N[q]+" draws 4."}
+if(h.length===1){if(S.bots[p]||S.uno[p])m+=" UNO!";else{draw(p,2);m+=" "+N[p]+" forgot UNO and drew 2."}}
+S.uno[p]=false;S.msg=m;
+if(h.length===0){const pts=S.hands.reduce((s,x,j)=>s+(j===p?0:x.reduce((t,y)=>t+(y[0]==="w"?50:"SRD".includes(y[1])?20:+y[1]),0)),0);S.sc[p]+=pts;S.over=true;S.win={p,pts,match:S.sc[p]>=500};return push()}
+adv(p,skip);push()}
+function bot(){if(!S||S.over||!S.bots[S.turn])return;const p=S.turn,h=S.hands[p],ix=h.map((k,i)=>can(k,h)?i:-1).filter(i=>i>=0);
+const col=()=>{const t={};h.forEach(k=>{if(k[0]!=="w")t[k[0]]=(t[k[0]]||0)+1});return Object.keys(t).sort((a,b)=>t[b]-t[a])[0]||CL[Math.floor(Math.random()*4)]};
+if(ix.length){const nw=ix.filter(i=>h[i][0]!=="w"),i=nw.length?nw[Math.floor(Math.random()*nw.length)]:ix[0];return act(p,{t:"play",i,c:col()})}
+act(p,{t:"draw"});if(S.turn===p&&S.drawn)act(p,{t:"play",i:h.length-1,c:col()})}
+const ch=k=>`<div class="card ${CN[k[0]]}"><i>${LB[k[1]]||k[1]}</i><span class="o"><b>${LB[k[1]]||k[1]}</b></span></div>`;
+function render(){const v=V;me=online?Math.max(0,v.seats.indexOf(myPeer)):0;const h=v.hands[me],o=v.over;
+$("score").textContent=v.names.map((n,i)=>n+" "+v.sc[i]).join(" | ");
+$("opps").innerHTML=v.names.map((n,i)=>i===me?"":`<div class="opp${v.turn===i&&!o?" t":""}"><b>${esc(n)}</b><br><span>${v.hands[i].length} ${v.hands[i].length===1?"card":"cards"}</span></div>`).join("");
+$("top").innerHTML=ch(v.top);$("dot").className="dot "+CN[v.cur];$("dot").textContent=NM[v.cur];
+$("turn").textContent=(o?"Round over":v.turn===me?"Your turn":v.names[v.turn]+"’s turn")+" | "+(v.dir>0?"clockwise":"counter-clockwise");
+$("msg").textContent=v.msg;
+$("hand").innerHTML=h.map((k,i)=>{const ok=v.turn===me&&!o&&(!v.drawn||i===h.length-1)&&can(k,h,v);return `<button class="hc${ok?" ok":""}" data-i="${i}" aria-label="${kn(k)}">${ch(k)}</button>`}).join("");
+$("draw").disabled=v.turn!==me||o||v.drawn;$("pass").hidden=!(v.drawn&&v.turn===me);$("uno").disabled=v.turn!==me||o;$("uno").className="b"+(v.uno[me]?" on":"");
+if(o){const w=v.win,t=w.match;$("ot").textContent=(w.p===me?"You win the round!":v.names[w.p]+" wins the round.")+(t?(w.p===me?" You reached 500 and win the match!":" "+v.names[w.p]+" wins the match."):"");
+$("od").textContent=(w.p===me?"You":v.names[w.p])+" scored "+w.pts+" points from the other hands.";const hostish=!online||isHost;$("again").hidden=!hostish;if(!hostish)$("od").textContent+=" Waiting for the host to start the next round.";$("again").textContent=t?"New match":"Next round";$("over").hidden=false}else $("over").hidden=true}
+function send(a){if(!online||isHost)act(me,a);else room.emit("act",a)}
+$("hand").onclick=e=>{const b=e.target.closest(".hc");if(!b)return;const i=+b.dataset.i,v=V,h=v.hands[me],k=h[i];if(v.over||v.turn!==me||(v.drawn&&i!==h.length-1))return;
+if(!can(k,h,v)){$("msg").textContent=k==="wF"?"Wild +4 only works when you have no "+NM[v.cur]+" card.":"That card doesn’t match the top card.";return}
+if(k[0]==="w"){pickCb=c=>send({t:"play",i,c});$("pick").hidden=false}else send({t:"play",i})};
+$("draw").onclick=()=>{if(V.turn===me&&!V.over&&!V.drawn)send({t:"draw"})};
+$("pass").onclick=()=>send({t:"pass"});$("uno").onclick=()=>send({t:"uno"});
+$("pick").onclick=e=>{const c=e.target.dataset.c;if(c){$("pick").hidden=true;pickCb(c)}};
+$("again").onclick=()=>{if(online&&!isHost)return;deal(S.names,S.bots,S.seats,S.win&&S.win.match?null:S.sc)};
+function local(n){online=false;isHost=true;const names=["You"],bots=[false];for(let i=1;i<=n;i++){names.push("Bot "+i);bots.push(true)}show("game");deal(names,bots,[])}
+function leave(){clearTimeout(tmr);if(room){try{room.leave()}catch(e){}}room=null;S=V=null;L=null;roster=[];online=false;isHost=true;myPeer=null;$("over").hidden=true;$("st").textContent="";show("menu")}
+$("m1").onclick=()=>local(1);$("m3").onclick=()=>local(3);$("mo").onclick=()=>show("onl");$("ob").onclick=()=>show("menu");$("lv").onclick=leave;$("lb").onclick=leave;
+function joinRoom(host,code){return new Promise((res,rej)=>{
+if(!window.Peer)return rej(new Error("Online play couldn’t load. Check your connection."));
+const H={},PH=[],conns=[],id="fourcolors-"+code;let hc=null,pr;
+const fire=(t,m)=>(H[t]||[]).forEach(f=>f(m));
+const hook=c=>{c.on("data",d=>{if(d&&typeof d.t==="string")fire(d.t,{peer:host?c.peer:id,isMe:false,sameTab:false,data:d.d})});c.on("close",()=>PH.forEach(f=>f({left:[{peer:c.peer}]})))};
+const api={emit(t,d){const m={t,d};if(host)conns.forEach(c=>c.open&&c.send(m));else if(hc&&hc.open)hc.send(m)},on(t,f){(H[t]=H[t]||[]).push(f)},onPeers(f){PH.push(f)},leave(){try{pr.destroy()}catch(e){}},
+start(n){fire("hello",{peer:pr.id,isMe:true,sameTab:true,data:{n}});if(!host)api.emit("hello",{n})}};
+pr=host?new Peer(id):new Peer();
+pr.on("error",e=>rej(new Error(e.type==="unavailable-id"?"That room code is taken. Try again.":e.type==="peer-unavailable"?"No game found with that code.":"Connection problem: "+e.type)));
+if(host){pr.on("open",()=>res(api));pr.on("connection",c=>{conns.push(c);hook(c)})}
+else pr.on("open",()=>{hc=pr.connect(id,{reliable:true});hook(hc);hc.on("open",()=>res(api));setTimeout(()=>rej(new Error("No game found with that code.")),8000)})})}
+async function connect(host){myName=clean($("nm").value);$("st").textContent="Connecting…";
+try{room=await joinRoom(host,code)}catch(e){room=null;$("st").textContent=e.message||"Couldn’t connect.";return false}
+online=true;isHost=host;wire();show("lobby");$("code").textContent=code;room.start(myName);return true}
+function wire(){
+room.on("hello",m=>{if(m.isMe&&m.sameTab){myPeer=m.peer;if(isHost){roster=[{p:m.peer,n:myName}];lobbyOut()}return}
+if(!isHost||S||m.isMe)return;if(roster.length<maxP&&!roster.some(x=>x.p===m.peer))roster.push({p:m.peer,n:clean(m.data&&m.data.n)});lobbyOut()});
+room.on("lobby",m=>{if(isHost||m.isMe||!m.data||!Array.isArray(m.data.players))return;L=m.data;lobbyView()});
+room.on("act",m=>{if(!isHost||m.isMe||!S)return;const d=m.data,seat=S.seats.indexOf(m.peer);if(seat>0&&d&&["play","draw","pass","uno"].includes(d.t))act(seat,d)});
+room.on("st",m=>{if(isHost||m.isMe||!m.data||!Array.isArray(m.data.hands))return;V=m.data;online=true;show("game");render()});
+room.onPeers(c=>{if(!isHost)return;c.left.forEach(x=>{if(!S){roster=roster.filter(r=>r.p!==x.peer);lobbyOut()}else{const i=S.seats.indexOf(x.peer);if(i>0&&!S.bots[i]){S.bots[i]=true;S.names[i]+=" (bot)";S.msg=S.names[i]+" left, so a bot took over.";push()}}})})}
+function lobbyOut(){L={max:maxP,players:roster.map(r=>({p:r.p,n:r.n}))};room.emit("lobby",L);lobbyView()}
+function lobbyView(){const ps=L?L.players:[];$("plist").innerHTML=ps.map(x=>`<li>${esc(x.n)}${x.p===myPeer?" (you)":""}</li>`).join("");
+const full=L&&!isHost&&!ps.some(x=>x.p===myPeer);
+$("go").hidden=!isHost;$("go").disabled=ps.length<2;
+$("lst").textContent=full?"This room is full.":isHost?ps.length+" of "+maxP+" players joined. Start when everyone is here.":"Waiting for the host to start… ("+ps.length+" of "+L.max+")"}
+$("cr").onclick=async()=>{maxP=1+(+$("sz").value);code=Math.random().toString(36).slice(2,7);if(code.length<5)code+="x".repeat(5-code.length);await connect(true)};
+$("jn").onclick=async()=>{const c=$("jc").value.toLowerCase().replace(/[^a-z0-9]/g,"");if(!c){$("st").textContent="Enter a room code.";return}code=c;
+if(await connect(false)){$("lst").textContent="Looking for the game…";setTimeout(()=>{if(!L&&room&&!isHost){$("lst").textContent="No game found with that code. Leave and check the code.";}},7000)}};
+$("go").onclick=()=>{if(!isHost||roster.length<2)return;const names=[];roster.forEach(r=>{let n=r.n,k=2;while(names.includes(n))n=r.n+k++;names.push(n)});show("game");deal(names,names.map(()=>false),roster.map(r=>r.p))};
+</script></body></html>
