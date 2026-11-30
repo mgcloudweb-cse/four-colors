@@ -72,7 +72,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </main>
 <div id="pick" class="ov" hidden><div class="box"><h2>Choose a color</h2><div class="cols"><button style="background:#d6372c" data-c="r">Red</button><button style="background:#e9b81c;color:#2b2200" data-c="y">Yellow</button><button style="background:#3a9b45" data-c="g">Green</button><button style="background:#2f6fc2" data-c="b">Blue</button></div></div></div>
 <div id="over" class="ov" hidden><div class="box"><h2 id="ot"></h2><p id="od"></p><button id="again" class="b on"></button></div></div>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),CL="rygb",CN={r:"red",y:"yellow",g:"green",b:"blue",w:"w"},NM={r:"Red",y:"Yellow",g:"Green",b:"Blue"},LB={S:"⊘",R:"⇄",D:"+2",W:"★",F:"+4"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -133,23 +133,32 @@ $("again").onclick=()=>{if(online&&!isHost)return;deal(S.names,S.bots,S.seats,S.
 function local(n){online=false;isHost=true;const names=["You"],bots=[false];for(let i=1;i<=n;i++){names.push("Bot "+i);bots.push(true)}show("game");deal(names,bots,[])}
 function leave(){clearTimeout(tmr);if(room){try{room.leave()}catch(e){}}room=null;S=V=null;L=null;roster=[];online=false;isHost=true;myPeer=null;$("over").hidden=true;$("st").textContent="";show("menu")}
 $("m1").onclick=()=>local(1);$("m3").onclick=()=>local(3);$("mo").onclick=()=>show("onl");$("ob").onclick=()=>show("menu");$("lv").onclick=leave;$("lb").onclick=leave;
-function joinRoom(host,code){return new Promise((res,rej)=>{
-if(!window.Peer)return rej(new Error("Online play couldn’t load. Check your connection."));
-const H={},PH=[],conns=[],id="fourcolors-"+code;let hc=null,pr;
+const BK=window.FC_BROKERS||["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081"];
+function tryBroker(url,cid,will){return new Promise((res,rej)=>{const c=mqtt.connect(url,{clientId:cid,clean:true,connectTimeout:6000,reconnectPeriod:3000,keepalive:30,will});
+const t=setTimeout(()=>{c.end(true);rej(new Error("timeout"))},7000);c.once("connect",()=>{clearTimeout(t);res(c)});c.once("error",e=>{clearTimeout(t);c.end(true);rej(e)})})}
+function joinRoom(host,code){return new Promise(async(res,rej)=>{
+if(!window.mqtt)return rej(new Error("Online play couldn’t load. Check your connection."));
+const me="p"+Math.random().toString(36).slice(2,10),H={},PH=[],seen=new Set(),peers=new Set();let n=0,cl=null,idx=-1;
+const suffix=host?code:code.slice(1),base="fourcolors/v1/"+suffix,out=base+(host?"/all":"/host"),inn=base+(host?"/host":"/all");
+const will={topic:out,payload:JSON.stringify({t:host?"hostgone":"bye",from:me,n:0}),qos:1};
+if(!host){idx="abc".indexOf(code[0]);if(idx<0||BK.length<=idx)return rej(new Error("That room code isn’t valid."));try{cl=await tryBroker(BK[idx],me,will)}catch(e){return rej(new Error("Couldn’t reach the matchmaking server. Check your internet or try another network."))}}
+else{for(let i=0;i<BK.length&&!cl;i++){try{cl=await tryBroker(BK[i],me,will);idx=i}catch(e){}}if(!cl)return rej(new Error("Couldn’t reach any matchmaking server. Check your internet or try another network."))}
 const fire=(t,m)=>(H[t]||[]).forEach(f=>f(m));
-const hook=c=>{c.on("data",d=>{if(d&&typeof d.t==="string")fire(d.t,{peer:host?c.peer:id,isMe:false,sameTab:false,data:d.d})});c.on("close",()=>PH.forEach(f=>f({left:[{peer:c.peer}]})))};
-const api={emit(t,d){const m={t,d};if(host)conns.forEach(c=>c.open&&c.send(m));else if(hc&&hc.open)hc.send(m)},on(t,f){(H[t]=H[t]||[]).push(f)},onPeers(f){PH.push(f)},leave(){try{pr.destroy()}catch(e){}},count(){return conns.filter(c=>c.open).length},
-start(n){fire("hello",{peer:pr.id,isMe:true,sameTab:true,data:{n}});if(!host)api.emit("hello",{n})}};
-const cfg={config:{iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun:global.stun.twilio.com:3478"}]}};
-const bt=setTimeout(()=>rej(new Error("Couldn’t reach the matchmaking server. Check your internet or try another network.")),10000);
-pr=host?new Peer(id,cfg):new Peer(cfg);
-pr.on("error",e=>rej(new Error(e.type==="unavailable-id"?"That room code is taken. Try again.":e.type==="peer-unavailable"?"No game found with that code.":"Connection problem: "+e.type)));
-if(host){pr.on("open",()=>{clearTimeout(bt);res(api)});pr.on("connection",c=>{conns.push(c);hook(c);c.on("open",()=>fire("hello",{peer:c.peer,isMe:false,sameTab:false,data:null}))})}
-else pr.on("open",()=>{clearTimeout(bt);hc=pr.connect(id,{reliable:true,serialization:"json"});hook(hc);hc.on("open",()=>{clearTimeout(ct);res(api)});const ct=setTimeout(()=>rej(new Error("Found the matchmaking server but couldn’t connect to the host. Your network may block direct connections. Try another network, such as a phone hotspot.")),12000)})})}
+cl.on("message",(tp,buf)=>{let d;try{d=JSON.parse(buf.toString())}catch(e){return}
+if(!d||typeof d.t!=="string"||d.from===me)return;if(d.n){const k=d.from+":"+d.n;if(seen.has(k))return;seen.add(k);if(seen.size>500)seen.clear()}
+if(host&&d.t==="bye"){peers.delete(d.from);PH.forEach(f=>f({left:[{peer:d.from}]}));return}
+if(host&&d.t==="hello")peers.add(d.from);
+fire(d.t,{peer:d.from,isMe:false,sameTab:false,data:d.d})});
+cl.subscribe(inn,{qos:1},err=>{if(err)return rej(new Error("Couldn’t join the room channel."));
+const api={code:"abc"[idx]+suffix,emit(t,d){cl.publish(out,JSON.stringify({t,d,from:me,n:++n}),{qos:1})},on(t,f){(H[t]=H[t]||[]).push(f)},onPeers(f){PH.push(f)},count(){return peers.size},
+leave(){try{if(!host)cl.publish(out,JSON.stringify({t:"bye",from:me,n:0}),{qos:1})}catch(e){}setTimeout(()=>{try{cl.end(true)}catch(e){}},200)},
+start(nm){fire("hello",{peer:me,isMe:true,sameTab:true,data:{n:nm}});if(!host)api.emit("hello",{n:nm})}};res(api)})})}
 async function connect(host){myName=clean($("nm").value);$("st").textContent="Connecting…";
 try{room=await joinRoom(host,code)}catch(e){room=null;$("st").textContent=e.message||"Couldn’t connect.";return false}
-online=true;isHost=host;wire();show("lobby");$("code").textContent=code;room.start(myName);if(!host){$("lst").textContent="Connected to the host. Waiting for the lobby…";let t=0;const iv=setInterval(()=>{if(!room||(L&&L.players.some(x=>x.p===myPeer))||++t>10)return clearInterval(iv);room.emit("hello",{n:myName})},1500)}return true}
+code=room.code;online=true;isHost=host;wire();show("lobby");$("code").textContent=code;room.start(myName);
+if(!host){$("lst").textContent="Connected. Looking for the host…";let t=0;const iv=setInterval(()=>{if(!room||(L&&L.players.some(x=>x.p===myPeer))||++t>10)return clearInterval(iv);room.emit("hello",{n:myName})},1500)}return true}
 function wire(){
+room.on("hostgone",()=>{if(isHost)return;$("lst").textContent="The host left the game.";if(V)$("msg").textContent="The host left the game."});
 room.on("hello",m=>{if(m.isMe&&m.sameTab){myPeer=m.peer;if(isHost){roster=[{p:m.peer,n:myName}];lobbyOut()}return}
 if(!isHost||S||m.isMe)return;const r=roster.find(x=>x.p===m.peer),nn=m.data&&m.data.n?clean(m.data.n):null;if(r){if(nn)r.n=nn}else if(roster.length<maxP)roster.push({p:m.peer,n:nn||"Player"});lobbyOut()});
 room.on("lobby",m=>{if(isHost||m.isMe||!m.data||!Array.isArray(m.data.players))return;L=m.data;lobbyView()});
@@ -160,7 +169,7 @@ function lobbyOut(){L={max:maxP,players:roster.map(r=>({p:r.p,n:r.n}))};room.emi
 function lobbyView(){const ps=L?L.players:[];$("plist").innerHTML=ps.map(x=>`<li>${esc(x.n)}${x.p===myPeer?" (you)":""}</li>`).join("");
 const full=L&&!isHost&&!ps.some(x=>x.p===myPeer);
 $("go").hidden=!isHost;$("go").disabled=ps.length<2;
-$("lst").textContent=full?"This room is full.":isHost?ps.length+" of "+maxP+" players joined ("+(room?room.count():0)+" connected). Start when everyone is here.":"Waiting for the host to start… ("+ps.length+" of "+L.max+")"}
+$("lst").textContent=full?"This room is full.":isHost?ps.length+" of "+maxP+" players joined ("+(room?room.count():0)+" connected). Start when everyone is here.":"Connected. Waiting for the host to start… ("+ps.length+" of "+L.max+")"}
 $("cr").onclick=async()=>{maxP=1+(+$("sz").value);code=Math.random().toString(36).slice(2,7);if(code.length<5)code+="x".repeat(5-code.length);await connect(true)};
 $("jn").onclick=async()=>{const c=$("jc").value.toLowerCase().replace(/[^a-z0-9]/g,"");if(!c){$("st").textContent="Enter a room code.";return}code=c;
 if(await connect(false)){$("lst").textContent="Looking for the game…";setTimeout(()=>{if(!L&&room&&!isHost){$("lst").textContent="No game found with that code. Leave and check the code.";}},7000)}};
